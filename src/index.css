@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; }
+body { background: #0b1120; color: #e2e8f0; font-family: Inter, system-ui, sans-serif; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.flow-line { stroke-dasharray: 8 4; animation: flow 0.8s linear infinite; }
+
+.btn { @apply inline-flex items-center gap-1.5 rounded-md border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-emerald hover:text-emerald; }
+.btn-primary { @apply border-emerald bg-emerald text-slate-950 hover:text-slate-950 hover:brightness-110; }
+.input { @apply w-full rounded-md border border-line bg-canvas px-2 py-1.5 text-xs text-slate-100 outline-none focus:border-emerald; }
+.label { @apply mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400; }
