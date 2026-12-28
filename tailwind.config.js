@@ -1,20 +1,26 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        canvas: "#0b1120",
-        card: "#111827",
-        line: "#1e293b",
-        emerald: { DEFAULT: "#10b981" },
-        amberx: "#f59e0b",
-        sky: { DEFAULT: "#38bdf8" },
-        wan: "#a855f7",
+        canvas: "rgb(var(--bg-canvas) / <alpha-value>)",
+        card: "rgb(var(--bg-card) / <alpha-value>)",
+        surface: "rgb(var(--bg-surface) / <alpha-value>)",
+        code: "rgb(var(--bg-code) / <alpha-value>)",
+        line: "rgb(var(--border-line) / <alpha-value>)",
+        ink: "rgb(var(--text-primary) / <alpha-value>)",
+        muted: "rgb(var(--text-secondary) / <alpha-value>)",
+        emerald: { DEFAULT: "rgb(var(--accent-emerald) / <alpha-value>)" },
+        amberx: "rgb(var(--accent-amber) / <alpha-value>)",
+        sky: { DEFAULT: "rgb(var(--accent-sky) / <alpha-value>)" },
+        cobalt: "rgb(var(--accent-cobalt) / <alpha-value>)",
+        wan: "rgb(var(--accent-wan) / <alpha-value>)",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        mono: ["JetBrains Mono", "ui-monospace", "monospace"],
+        sans: ['"IBM Plex Sans"', "system-ui", "sans-serif"],
+        mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
       },
     },
   },

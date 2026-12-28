@@ -1,6 +1,20 @@
-import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Braces, Check, Download, Link2, Plus, SlidersHorizontal, Trash2, Upload, Wand2, X } from "./icons";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  Braces,
+  Check,
+  Download,
+  Eye,
+  Link2,
+  Plus,
+  Trash2,
+  Upload,
+  UploadCloud,
+  Wand2,
+  X,
+} from "./icons";
 import type { NetworkIntent, RoutingProtocol } from "../types/network";
+import { blockToPrefix, nextPowerOfTwo } from "../engine/ipv4Math";
 import { downloadJson } from "../utils/export";
 import { fetchIntentFromUrl, validateImportFile } from "../utils/intentImport";
 
@@ -15,6 +29,55 @@ interface Props {
   onFormat: () => void;
 }
 
+const JSON_TOKEN = /("(?:\\.|[^"\\])*"(?:\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}[\],])/g;
+
+function highlightJson(text: string): React.ReactNode {
+  const nodes: React.ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  JSON_TOKEN.lastIndex = 0;
+  while ((m = JSON_TOKEN.exec(text)) !== null) {
+    if (m.index > last) nodes.push(text.slice(last, m.index));
+    const tok = m[0];
+    if (tok.startsWith('"')) {
+      if (tok.endsWith(":")) {
+        const quoteEnd = tok.lastIndexOf('"');
+        const keyPart = tok.slice(0, quoteEnd + 1);
+        const rest = tok.slice(quoteEnd + 1);
+        nodes.push(
+          <span key={m.index} className="text-[#0369a1] dark:text-[#bae6fd]">
+            {keyPart}
+          </span>,
+          <span key={m.index + 0.5} className="text-muted">
+            {rest}
+          </span>,
+        );
+      } else {
+        nodes.push(
+          <span key={m.index} className="text-[#b45309] dark:text-[#fcd34d]">
+            {tok}
+          </span>,
+        );
+      }
+    } else if (/^-?\d|true|false|null/.test(tok)) {
+      nodes.push(
+        <span key={m.index} className="text-[#047857] dark:text-[#38bdf8]">
+          {tok}
+        </span>,
+      );
+    } else {
+      nodes.push(
+        <span key={m.index} className="text-muted">
+          {tok}
+        </span>,
+      );
+    }
+    last = JSON_TOKEN.lastIndex;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
 export default function IntentEditor({ intent, jsonText, jsonError, sourceName, onJson, onIntent, onImportJson, onFormat }: Props) {
   const [mode, setMode] = useState<"json" | "visual">("json");
   const [isDragging, setIsDragging] = useState(false);
@@ -25,7 +88,11 @@ export default function IntentEditor({ intent, jsonText, jsonError, sourceName, 
   const [importNotice, setImportNotice] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
+  const preRef = useRef<HTMLPreElement>(null);
   const dragDepth = useRef(0);
+  const urlInputId = useId();
+  const urlErrorId = useId();
 
   useEffect(() => {
     if (!importNotice) return;
@@ -44,11 +111,10 @@ export default function IntentEditor({ intent, jsonText, jsonError, sourceName, 
     const res = onImportJson(text, label);
     if (res.ok) {
       setImportError(null);
-      setImportNotice(`Loaded ${label} — click Compile to apply`);
+      setImportNotice(`Loaded ${label} — press Compile to apply`);
       setShowUrlBar(false);
     } else {
       setImportNotice(null);
-      // Switch to JSON view so the user can inspect and fix invalid uploaded JSON immediately.
       setMode("json");
     }
   };
@@ -122,203 +188,343 @@ export default function IntentEditor({ intent, jsonText, jsonError, sourceName, 
   };
 
   const saveFilename = `${intent.network_name.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_|_$/g, "") || "network_intent"}.json`;
+  const lines = jsonText.split("\n");
+
+  const maxBranchHosts = intent.branches.length ? Math.max(...intent.branches.map((b) => Math.max(1, b.hosts))) : 0;
+  const flsmBlock = intent.branches.length ? Math.max(4, nextPowerOfTwo(maxBranchHosts + 2)) : 0;
+  const flsmPrefix = flsmBlock ? blockToPrefix(flsmBlock) : 0;
 
   return (
     <section
+      aria-label="Network intent specification"
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="relative flex min-h-0 flex-col rounded-lg border border-line bg-card"
+      className="panel relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden"
     >
       {isDragging && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-emerald bg-canvas/90 p-4 text-center backdrop-blur-sm">
-          <Upload size={28} className="text-emerald" />
-          <div className="text-xs font-semibold text-emerald">Drop JSON intent file here</div>
-          <div className="font-mono text-[10px] text-slate-400">Accepts .json files up to 1 MB</div>
+        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-sky bg-canvas/90 p-4 text-center backdrop-blur-sm">
+          <UploadCloud size={32} className="text-sky" />
+          <div className="text-xs font-semibold text-sky">Drop JSON intent file here</div>
+          <div className="font-mono text-[10px] text-muted">Accepts .json files up to 1 MB</div>
         </div>
       )}
 
-      <div className="flex items-center gap-1 border-b border-line p-2">
-        <button onClick={() => setMode("json")} className={`btn ${mode === "json" ? "!border-emerald !text-emerald" : ""}`}>
-          <Braces size={12} /> JSON
+      {/* Header */}
+      <div className="panel-header">
+        <div className="flex items-center gap-2">
+          <Braces size={15} className="text-sky" />
+          <h2 className="text-sm font-semibold tracking-tight">{mode === "json" ? "JSON Input" : "Visual Builder"}</h2>
+        </div>
+        <button
+          type="button"
+          aria-label={mode === "json" ? "Switch to Visual Builder" : "Switch to JSON Input"}
+          onClick={() => setMode((m) => (m === "json" ? "visual" : "json"))}
+          className="focus-ring ml-auto inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-full border border-emerald/45 bg-emerald/15 px-3 py-1 text-[11px] font-semibold text-emerald transition-colors duration-150 hover:bg-emerald/25"
+        >
+          {mode === "json" ? <Eye size={12} /> : <Braces size={12} />}
+          {mode === "json" ? "Visual" : "JSON"}
         </button>
-        <button onClick={() => setMode("visual")} className={`btn ${mode === "visual" ? "!border-emerald !text-emerald" : ""}`}>
-          <SlidersHorizontal size={12} /> Visual
-        </button>
-        <span title={sourceName} className="ml-auto max-w-[150px] truncate font-mono text-[10px] text-slate-400">
-          {sourceName}
-        </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-canvas/40 px-2 py-1.5">
+      {/* Upload / URL / Dropzone / Save controls */}
+      <div className="space-y-2 border-b border-line/70 p-3">
         <input
           ref={fileInputRef}
+          id="intent-file-upload"
+          name="intentFile"
           type="file"
           accept=".json,application/json"
           aria-label="Upload JSON file"
           className="hidden"
           onChange={handleFileChange}
         />
-        <button type="button" className="btn" onClick={() => fileInputRef.current?.click()}>
-          <Upload size={12} /> Upload .json
-        </button>
-        <button
-          type="button"
-          aria-expanded={showUrlBar}
-          className={`btn ${showUrlBar ? "!border-sky !text-sky" : ""}`}
-          onClick={() => {
-            setShowUrlBar((s) => !s);
-            setImportError(null);
-          }}
-        >
-          <Link2 size={12} /> From URL
-        </button>
-        <button type="button" className="btn ml-auto" onClick={() => downloadJson(saveFilename, intent)} title="Download current intent as JSON">
-          <Download size={12} /> Save .json
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className="btn btn-blue !rounded-xl !py-2 font-semibold" onClick={() => fileInputRef.current?.click()}>
+            <Upload size={13} /> Upload .json
+          </button>
+          <button
+            type="button"
+            aria-expanded={showUrlBar}
+            className={`btn !rounded-xl !py-2 ${showUrlBar ? "!border-sky !text-sky" : ""}`}
+            onClick={() => {
+              setShowUrlBar((s) => !s);
+              setImportError(null);
+            }}
+          >
+            <Link2 size={13} /> From URL
+          </button>
+        </div>
+
+        {showUrlBar && (
+          <form onSubmit={handleUrlSubmit} className="rounded-xl border border-line bg-code/85 p-2.5">
+            <label htmlFor={urlInputId} className="label">
+              Remote JSON URL
+            </label>
+            <div className="flex items-center gap-1.5">
+              <input
+                id={urlInputId}
+                name="remoteIntentUrl"
+                type="url"
+                placeholder="https://raw.githubusercontent.com/.../intent.json"
+                value={urlInput}
+                aria-invalid={!!importError}
+                aria-describedby={importError ? urlErrorId : undefined}
+                onChange={(e) => setUrlInput(e.target.value)}
+                className="input font-mono"
+                autoFocus
+              />
+              <button type="submit" disabled={fetching} className="btn btn-primary shrink-0">
+                {fetching ? "Fetching..." : "Fetch"}
+              </button>
+              <button type="button" aria-label="Close URL import" className="btn !px-2" onClick={() => setShowUrlBar(false)}>
+                <X size={13} />
+              </button>
+            </div>
+            <p className="mt-1 text-[10.5px] text-muted">Fetch public JSON specs (GitHub Raw, Gist, or CORS-enabled URLs).</p>
+          </form>
+        )}
+
+        {mode === "json" && (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line bg-surface/40 px-3 py-3 text-center">
+            <UploadCloud size={22} className="mb-1 text-sky" />
+            <div className="text-xs font-medium text-ink">Drag &amp; drop your JSON file here</div>
+            <div className="text-[11px] text-muted">
+              or{" "}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="focus-ring cursor-pointer rounded font-semibold text-sky underline underline-offset-2 hover:brightness-110"
+              >
+                click to browse
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-center gap-2">
+          <button
+            type="button"
+            className="btn !rounded-xl !px-5 !py-2"
+            onClick={() => downloadJson(saveFilename, intent)}
+            title="Download current intent as JSON"
+          >
+            <Download size={13} /> Save .json
+          </button>
+          {mode === "json" && (
+            <button type="button" className="btn !rounded-xl !px-3.5 !py-2" onClick={onFormat} title="Format JSON">
+              <Wand2 size={12} /> Format
+            </button>
+          )}
+        </div>
       </div>
 
-      {showUrlBar && (
-        <form onSubmit={handleUrlSubmit} className="border-b border-line bg-canvas/70 p-2">
-          <div className="flex items-center gap-1.5">
-            <input
-              type="url"
-              aria-label="Remote JSON URL"
-              placeholder="https://raw.githubusercontent.com/.../intent.json"
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              className="input font-mono"
-              autoFocus
-            />
-            <button type="submit" disabled={fetching} className="btn btn-primary shrink-0">
-              {fetching ? "Fetching..." : "Fetch"}
-            </button>
-            <button type="button" aria-label="Close URL import" className="btn !px-1.5" onClick={() => setShowUrlBar(false)}>
-              <X size={12} />
-            </button>
-          </div>
-          <p className="mt-1 text-[10px] text-slate-500">Fetch public JSON specs (e.g., GitHub Raw, Gist, or CORS-enabled endpoints).</p>
-        </form>
-      )}
-
       {importNotice && (
-        <div role="status" className="flex items-center gap-2 border-b border-emerald/40 bg-emerald/10 px-2 py-1.5 font-mono text-[11px] text-emerald">
+        <div role="status" aria-live="polite" className="flex items-center gap-2 border-b border-emerald/35 bg-emerald/10 px-3 py-1.5 font-mono text-[11px] text-emerald">
           <Check size={13} className="shrink-0" />
           <span className="truncate">{importNotice}</span>
         </div>
       )}
 
       {importError && (
-        <div role="alert" className="flex items-start gap-2 border-b border-red-900 bg-red-950/60 p-2 font-mono text-[11px] text-red-300">
+        <div id={urlErrorId} role="alert" className="flex items-start gap-2 border-b border-red-500/35 bg-red-500/10 p-2.5 font-mono text-[11px] text-red-700 dark:text-red-300">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
           <span className="flex-1">{importError}</span>
-          <button type="button" aria-label="Dismiss import error" className="text-red-300 hover:text-red-100" onClick={() => setImportError(null)}>
-            <X size={12} />
+          <button type="button" aria-label="Dismiss import error" className="focus-ring rounded p-1 hover:opacity-75" onClick={() => setImportError(null)}>
+            <X size={13} />
           </button>
         </div>
       )}
 
       {jsonError && (
-        <div role="alert" className="flex gap-2 border-b border-red-900 bg-red-950/60 p-2 font-mono text-[11px] text-red-300">
+        <div role="alert" className="flex gap-2 border-b border-red-500/35 bg-red-500/10 p-2.5 font-mono text-[11px] text-red-700 dark:text-red-300">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
           <span>{jsonError}</span>
         </div>
       )}
 
       {mode === "json" ? (
-        <div className="flex min-h-0 flex-1 flex-col p-2">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <button className="btn" onClick={onFormat}>
-              <Wand2 size={12} /> Format JSON
-            </button>
-            <span className="font-mono text-[10px] text-slate-500">or drag &amp; drop a .json file</span>
+        <div className="flex min-h-0 flex-1 flex-col p-3 pt-2">
+          <div className="mb-2 flex items-center justify-center gap-2 text-[11px] text-muted">
+            <span className="truncate font-mono" title={sourceName}>
+              {sourceName !== "network_intent.json" ? `${sourceName} · ` : "Format: JSON · Supports: "}
+              {lines.length} lines
+            </span>
           </div>
-          <textarea
-            aria-label="Network intent JSON"
-            spellCheck={false}
-            value={jsonText}
-            onChange={(e) => {
-              setImportError(null);
-              onJson(e.target.value);
-            }}
-            className="min-h-[300px] flex-1 resize-none rounded-md border border-line bg-canvas p-2 font-mono text-[11px] leading-relaxed text-sky outline-none focus:border-emerald"
-          />
+          <div className="flex min-h-[240px] flex-1 overflow-hidden rounded-xl border border-line bg-code">
+            <div
+              ref={gutterRef}
+              aria-hidden="true"
+              className="w-8 shrink-0 select-none overflow-hidden border-r border-line/60 py-2.5 pr-2 text-right font-mono text-[11px] leading-[1.6] tabular-nums text-muted"
+            >
+              {lines.map((_, idx) => (
+                <div key={idx}>{idx + 1}</div>
+              ))}
+            </div>
+            <div className="relative min-w-0 flex-1 overflow-hidden">
+              <pre
+                ref={preRef}
+                aria-hidden="true"
+                className="pointer-events-none h-full w-full overflow-hidden whitespace-pre px-2.5 py-2.5 font-mono text-[11px] leading-[1.6]"
+              >
+                {highlightJson(jsonText)}
+                {jsonText.endsWith("\n") ? " " : ""}
+              </pre>
+              <textarea
+                id="intent-json-editor"
+                name="intentJson"
+                aria-label="Network intent JSON"
+                spellCheck={false}
+                wrap="off"
+                value={jsonText}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  if (gutterRef.current) gutterRef.current.scrollTop = el.scrollTop;
+                  if (preRef.current) {
+                    preRef.current.scrollTop = el.scrollTop;
+                    preRef.current.scrollLeft = el.scrollLeft;
+                  }
+                }}
+                onChange={(e) => {
+                  setImportError(null);
+                  onJson(e.target.value);
+                }}
+                className="absolute inset-0 h-full w-full resize-none overflow-auto whitespace-pre bg-transparent px-2.5 py-2.5 font-mono text-[11px] leading-[1.6] text-transparent caret-sky selection:bg-sky/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky"
+              />
+            </div>
+          </div>
         </div>
       ) : (
-        <div className="flex-1 space-y-4 overflow-auto p-3">
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Network name"><input className="input" value={intent.network_name} onChange={(e) => set({ network_name: e.target.value })} /></Field>
-            <Field label="Domain name"><input className="input" value={intent.domain_name} onChange={(e) => set({ domain_name: e.target.value })} /></Field>
-            <Field label="LAN base CIDR"><input className="input font-mono" value={intent.lan_base_cidr} onChange={(e) => set({ lan_base_cidr: e.target.value })} /></Field>
-            <Field label="WAN base CIDR"><input className="input font-mono" value={intent.wan_base_cidr} onChange={(e) => set({ wan_base_cidr: e.target.value })} /></Field>
-            <Field label="Routing protocol">
-              <select className="input" value={intent.routing_protocol} onChange={(e) => set({ routing_protocol: e.target.value as RoutingProtocol })}>
-                <option value="OSPFv2">OSPFv2 (Area 0)</option>
-                <option value="RIPv2">RIPv2 (Classless)</option>
-                <option value="STATIC">STATIC</option>
-              </select>
-            </Field>
-            <Field label="OSPF process / area">
-              <div className="flex gap-1">
-                <input className="input" type="number" min={1} value={intent.ospf_process_id} onChange={(e) => set({ ospf_process_id: num(e.target.value) })} />
-                <input className="input" type="number" min={0} value={intent.ospf_area} onChange={(e) => set({ ospf_area: num(e.target.value) })} />
+        <div className="flex-1 space-y-3 overflow-auto p-3">
+          <div className="rounded-xl border border-line bg-surface/50 p-2.5">
+            <h3 className="label !mb-2">Identity &amp; Base Addressing</h3>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Field id="field-network-name" name="network_name" label="Network name"><input id="field-network-name" name="network_name" className="input" value={intent.network_name} onChange={(e) => set({ network_name: e.target.value })} /></Field>
+              <Field id="field-domain-name" name="domain_name" label="Domain name"><input id="field-domain-name" name="domain_name" className="input" value={intent.domain_name} onChange={(e) => set({ domain_name: e.target.value })} /></Field>
+              <Field id="field-lan-cidr" name="lan_base_cidr" label="LAN base CIDR"><input id="field-lan-cidr" name="lan_base_cidr" className="input font-mono" value={intent.lan_base_cidr} onChange={(e) => set({ lan_base_cidr: e.target.value })} /></Field>
+              <Field id="field-wan-cidr" name="wan_base_cidr" label="WAN base CIDR"><input id="field-wan-cidr" name="wan_base_cidr" className="input font-mono" value={intent.wan_base_cidr} onChange={(e) => set({ wan_base_cidr: e.target.value })} /></Field>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-line bg-surface/50 p-2.5">
+            <h3 className="label !mb-2">Routing Engine &amp; Hardening</h3>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Field id="field-routing-protocol" name="routing_protocol" label="Routing protocol">
+                <select id="field-routing-protocol" name="routing_protocol" className="input cursor-pointer" value={intent.routing_protocol} onChange={(e) => set({ routing_protocol: e.target.value as RoutingProtocol })}>
+                  <option value="OSPFv2">OSPFv2 (Area 0)</option>
+                  <option value="RIPv2">RIPv2 (Classless)</option>
+                  <option value="STATIC">STATIC</option>
+                </select>
+              </Field>
+              <Field id="field-ospf-process" name="ospf_process_id" label="OSPF process / area">
+                <div className="flex gap-1.5">
+                  <input id="field-ospf-process" name="ospf_process_id" aria-label="OSPF process ID" className="input font-mono" type="number" min={1} value={intent.ospf_process_id} onChange={(e) => set({ ospf_process_id: num(e.target.value) })} />
+                  <input id="field-ospf-area" name="ospf_area" aria-label="OSPF area ID" className="input font-mono" type="number" min={0} value={intent.ospf_area} onChange={(e) => set({ ospf_area: num(e.target.value) })} />
+                </div>
+              </Field>
+              <Field id="field-ospf-key" name="ospf_auth_key" label="OSPF MD5 key"><input id="field-ospf-key" name="ospf_auth_key" className="input font-mono" value={intent.security.ospf_auth_key} onChange={(e) => setSec({ ospf_auth_key: e.target.value })} /></Field>
+              <Field id="field-enable-secret" name="enable_secret" label="Enable secret"><input id="field-enable-secret" name="enable_secret" className="input font-mono" value={intent.security.enable_secret} onChange={(e) => setSec({ enable_secret: e.target.value })} /></Field>
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-4 text-xs text-ink">
+              <label htmlFor="field-passive-default" className="flex cursor-pointer items-center gap-2">
+                <input id="field-passive-default" name="passive_interface_default" type="checkbox" className="h-4 w-4 accent-sky" checked={intent.security.passive_interface_default} onChange={(e) => setSec({ passive_interface_default: e.target.checked })} />
+                passive-interface default
+              </label>
+              <label htmlFor="field-ssh-hardening" className="flex cursor-pointer items-center gap-2">
+                <input id="field-ssh-hardening" name="ssh_hardening" type="checkbox" className="h-4 w-4 accent-sky" checked={intent.security.ssh_hardening} onChange={(e) => setSec({ ssh_hardening: e.target.checked })} />
+                SSHv2 hardening
+              </label>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-line bg-surface/50 p-2.5">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="label !mb-0">Zone 1 · HQ VLANs (VLSM)</h3>
+              <button
+                type="button"
+                className="btn !min-h-[30px] shrink-0 whitespace-nowrap"
+                onClick={() =>
+                  set({
+                    hq_vlans: [
+                      ...intent.hq_vlans,
+                      { id: (Math.max(0, ...intent.hq_vlans.map((v) => v.id)) || 0) + 10, name: "New-VLAN", hosts: 10 },
+                    ],
+                  })
+                }
+              >
+                <Plus size={12} /> Add VLAN
+              </button>
+            </div>
+            <div className="mb-1 grid grid-cols-[56px_1fr_64px_34px] gap-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted sm:grid-cols-[56px_1fr_64px_auto_34px]">
+              <span>ID</span>
+              <span>Name</span>
+              <span>Hosts</span>
+              <span className="hidden sm:inline">CIDR</span>
+              <span className="sr-only">Actions</span>
+            </div>
+            <div className="space-y-1.5">
+              {intent.hq_vlans.map((v, n) => {
+                const blk = Math.max(4, nextPowerOfTwo(Math.max(1, v.hosts) + 2));
+                const pfx = blockToPrefix(blk);
+                return (
+                  <div key={n} className="grid grid-cols-[56px_1fr_64px_34px] items-center gap-1.5 sm:grid-cols-[56px_1fr_64px_auto_34px]">
+                    <input id={`vlan-id-${n}`} name={`vlan-id-${n}`} aria-label={`VLAN ${n + 1} ID`} className="input font-mono tabular-nums" type="number" value={v.id} onChange={(e) => set({ hq_vlans: intent.hq_vlans.map((x, k) => (k === n ? { ...x, id: num(e.target.value) } : x)) })} />
+                    <input id={`vlan-name-${n}`} name={`vlan-name-${n}`} aria-label={`VLAN ${n + 1} Name`} className="input" value={v.name} onChange={(e) => set({ hq_vlans: intent.hq_vlans.map((x, k) => (k === n ? { ...x, name: e.target.value } : x)) })} />
+                    <input id={`vlan-hosts-${n}`} name={`vlan-hosts-${n}`} aria-label={`VLAN ${n + 1} Hosts`} className="input font-mono tabular-nums" type="number" value={v.hosts} onChange={(e) => set({ hq_vlans: intent.hq_vlans.map((x, k) => (k === n ? { ...x, hosts: num(e.target.value) } : x)) })} />
+                    <span className="hidden shrink-0 rounded bg-emerald/15 px-1.5 py-1 font-mono text-[10px] font-semibold tabular-nums text-emerald sm:inline">
+                      /{pfx}
+                    </span>
+                    <button type="button" aria-label={`Remove VLAN ${v.name}`} className="btn !px-0 hover:!border-red-500 hover:!text-red-500" onClick={() => set({ hq_vlans: intent.hq_vlans.filter((_, k) => k !== n) })}>
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-line bg-surface/50 p-2.5">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h3 className="label !mb-0">Zone 2 · Branches (FLSM)</h3>
+                {flsmBlock > 0 && (
+                  <span className="whitespace-nowrap rounded bg-amberx/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-amberx">
+                    /{flsmPrefix} · {flsmBlock} IPs ea
+                  </span>
+                )}
               </div>
-            </Field>
-          </div>
-
-          <div>
-            <h3 className="label">Security</h3>
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="OSPF auth key"><input className="input font-mono" value={intent.security.ospf_auth_key} onChange={(e) => setSec({ ospf_auth_key: e.target.value })} /></Field>
-              <Field label="Enable secret"><input className="input font-mono" value={intent.security.enable_secret} onChange={(e) => setSec({ enable_secret: e.target.value })} /></Field>
+              <button type="button" className="btn !min-h-[30px] shrink-0 whitespace-nowrap" onClick={() => set({ branches: [...intent.branches, { name: `Branch${intent.branches.length + 1}`, hosts: 10 }] })}>
+                <Plus size={12} /> Add Branch
+              </button>
             </div>
-            <div className="mt-2 flex gap-4 text-xs text-slate-300">
-              <label className="flex items-center gap-1.5"><input type="checkbox" checked={intent.security.passive_interface_default} onChange={(e) => setSec({ passive_interface_default: e.target.checked })} /> passive-interface default</label>
-              <label className="flex items-center gap-1.5"><input type="checkbox" checked={intent.security.ssh_hardening} onChange={(e) => setSec({ ssh_hardening: e.target.checked })} /> SSH hardening</label>
-            </div>
-          </div>
-
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <h3 className="label !mb-0">HQ VLANs (VLSM)</h3>
-              <button className="btn" onClick={() => set({ hq_vlans: [...intent.hq_vlans, { id: (Math.max(0, ...intent.hq_vlans.map((v) => v.id)) || 0) + 10, name: "New-VLAN", hosts: 10 }] })}><Plus size={12} /> Add</button>
-            </div>
-            <div className="space-y-1">
-              {intent.hq_vlans.map((v, n) => (
-                <div key={n} className="flex gap-1">
-                  <input aria-label="VLAN id" className="input !w-16" type="number" value={v.id} onChange={(e) => set({ hq_vlans: intent.hq_vlans.map((x, k) => (k === n ? { ...x, id: num(e.target.value) } : x)) })} />
-                  <input aria-label="VLAN name" className="input" value={v.name} onChange={(e) => set({ hq_vlans: intent.hq_vlans.map((x, k) => (k === n ? { ...x, name: e.target.value } : x)) })} />
-                  <input aria-label="VLAN hosts" className="input !w-20" type="number" value={v.hosts} onChange={(e) => set({ hq_vlans: intent.hq_vlans.map((x, k) => (k === n ? { ...x, hosts: num(e.target.value) } : x)) })} />
-                  <button aria-label="Remove VLAN" className="btn !px-2 hover:!border-red-500 hover:!text-red-400" onClick={() => set({ hq_vlans: intent.hq_vlans.filter((_, k) => k !== n) })}><Trash2 size={12} /></button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <h3 className="label !mb-0">Regional branches (FLSM)</h3>
-              <button className="btn" onClick={() => set({ branches: [...intent.branches, { name: `Branch${intent.branches.length + 1}`, hosts: 10 }] })}><Plus size={12} /> Add</button>
-            </div>
-            <div className="space-y-1">
+            {intent.branches.length > 0 && (
+              <div className="mb-1 grid grid-cols-[1fr_76px_34px] gap-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+                <span>Site Name</span>
+                <span>Hosts</span>
+                <span className="sr-only">Actions</span>
+              </div>
+            )}
+            <div className="space-y-1.5">
               {intent.branches.map((b, n) => (
-                <div key={n} className="flex gap-1">
-                  <input aria-label="Branch name" className="input" value={b.name} onChange={(e) => set({ branches: intent.branches.map((x, k) => (k === n ? { ...x, name: e.target.value } : x)) })} />
-                  <input aria-label="Branch hosts" className="input !w-20" type="number" value={b.hosts} onChange={(e) => set({ branches: intent.branches.map((x, k) => (k === n ? { ...x, hosts: num(e.target.value) } : x)) })} />
-                  <button aria-label="Remove branch" className="btn !px-2 hover:!border-red-500 hover:!text-red-400" onClick={() => set({ branches: intent.branches.filter((_, k) => k !== n) })}><Trash2 size={12} /></button>
+                <div key={n} className="grid grid-cols-[1fr_76px_34px] items-center gap-1.5">
+                  <input id={`branch-name-${n}`} name={`branch-name-${n}`} aria-label={`Branch ${n + 1} Name`} className="input" value={b.name} onChange={(e) => set({ branches: intent.branches.map((x, k) => (k === n ? { ...x, name: e.target.value } : x)) })} />
+                  <input id={`branch-hosts-${n}`} name={`branch-hosts-${n}`} aria-label={`Branch ${n + 1} Hosts`} className="input font-mono tabular-nums" type="number" value={b.hosts} onChange={(e) => set({ branches: intent.branches.map((x, k) => (k === n ? { ...x, hosts: num(e.target.value) } : x)) })} />
+                  <button type="button" aria-label={`Remove branch ${b.name}`} className="btn !px-0 hover:!border-red-500 hover:!text-red-500" onClick={() => set({ branches: intent.branches.filter((_, k) => k !== n) })}>
+                    <Trash2 size={13} />
+                  </button>
                 </div>
               ))}
             </div>
           </div>
 
-          <div>
-            <h3 className="label">Server DMZ</h3>
-            <div className="grid grid-cols-4 gap-2">
-              <Field label="Hosts"><input className="input" type="number" value={intent.server_zone.hosts} onChange={(e) => set({ server_zone: { ...intent.server_zone, hosts: num(e.target.value) } })} /></Field>
-              <Field label="DHCP .off"><input className="input" type="number" value={intent.server_zone.dhcp_offset} onChange={(e) => set({ server_zone: { ...intent.server_zone, dhcp_offset: num(e.target.value) } })} /></Field>
-              <Field label="DNS .off"><input className="input" type="number" value={intent.server_zone.dns_offset} onChange={(e) => set({ server_zone: { ...intent.server_zone, dns_offset: num(e.target.value) } })} /></Field>
-              <Field label="HTTPS .off"><input className="input" type="number" value={intent.server_zone.https_offset} onChange={(e) => set({ server_zone: { ...intent.server_zone, https_offset: num(e.target.value) } })} /></Field>
+          <div className="rounded-xl border border-line bg-surface/50 p-2.5">
+            <h3 className="label !mb-2">Zone 3 · Server DMZ Offsets</h3>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Field id="field-srv-hosts" name="srv_hosts" label="Hosts"><input id="field-srv-hosts" name="srv_hosts" className="input font-mono tabular-nums" type="number" value={intent.server_zone.hosts} onChange={(e) => set({ server_zone: { ...intent.server_zone, hosts: num(e.target.value) } })} /></Field>
+              <Field id="field-srv-dhcp" name="srv_dhcp" label="DHCP .off"><input id="field-srv-dhcp" name="srv_dhcp" className="input font-mono tabular-nums" type="number" value={intent.server_zone.dhcp_offset} onChange={(e) => set({ server_zone: { ...intent.server_zone, dhcp_offset: num(e.target.value) } })} /></Field>
+              <Field id="field-srv-dns" name="srv_dns" label="DNS .off"><input id="field-srv-dns" name="srv_dns" className="input font-mono tabular-nums" type="number" value={intent.server_zone.dns_offset} onChange={(e) => set({ server_zone: { ...intent.server_zone, dns_offset: num(e.target.value) } })} /></Field>
+              <Field id="field-srv-https" name="srv_https" label="HTTPS .off"><input id="field-srv-https" name="srv_https" className="input font-mono tabular-nums" type="number" value={intent.server_zone.https_offset} onChange={(e) => set({ server_zone: { ...intent.server_zone, https_offset: num(e.target.value) } })} /></Field>
             </div>
           </div>
         </div>
@@ -327,9 +533,9 @@ export default function IntentEditor({ intent, jsonText, jsonError, sourceName, 
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ id, label, children }: { id?: string; name?: string; label: string; children: React.ReactNode }) {
   return (
-    <label className="block">
+    <label htmlFor={id} className="block">
       <span className="label">{label}</span>
       {children}
     </label>
