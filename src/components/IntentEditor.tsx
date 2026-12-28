@@ -289,15 +289,16 @@ export default function IntentEditor({ intent, jsonText, jsonError, sourceName, 
         {mode === "json" && (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line bg-surface/40 px-3 py-3 text-center">
             <UploadCloud size={22} className="mb-1 text-sky" />
-            <div className="text-xs font-medium text-ink">Drag &amp; drop your JSON file here</div>
-            <div className="text-[11px] text-muted">
-              or{" "}
+            <div className="hidden text-xs font-medium text-ink sm:block">Drag &amp; drop your JSON file here</div>
+            <div className="text-xs font-medium text-ink sm:hidden">Select a .json file from your device</div>
+            <div className="mt-0.5 text-[11px] text-muted">
+              <span className="hidden sm:inline">or </span>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="focus-ring cursor-pointer rounded font-semibold text-sky underline underline-offset-2 hover:brightness-110"
+                className="focus-ring cursor-pointer touch-manipulation rounded px-1 py-0.5 font-semibold text-sky underline underline-offset-2 hover:brightness-110"
               >
-                click to browse
+                {mode === "json" ? "click to browse" : "browse files"}
               </button>
             </div>
           </div>
@@ -352,7 +353,7 @@ export default function IntentEditor({ intent, jsonText, jsonError, sourceName, 
               {lines.length} lines
             </span>
           </div>
-          <div className="flex min-h-[240px] flex-1 overflow-hidden rounded-xl border border-line bg-code">
+          <div className="flex h-[270px] overflow-hidden rounded-xl border border-line bg-code xl:h-auto xl:min-h-[240px] xl:flex-1">
             <div
               ref={gutterRef}
               aria-hidden="true"
@@ -456,7 +457,7 @@ export default function IntentEditor({ intent, jsonText, jsonError, sourceName, 
                 <Plus size={12} /> Add VLAN
               </button>
             </div>
-            <div className="mb-1 grid grid-cols-[56px_1fr_64px_34px] gap-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted sm:grid-cols-[56px_1fr_64px_auto_34px]">
+            <div className="mb-1 grid grid-cols-[56px_1fr_64px_40px] gap-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted sm:grid-cols-[56px_1fr_64px_auto_34px]">
               <span>ID</span>
               <span>Name</span>
               <span>Hosts</span>
@@ -468,7 +469,7 @@ export default function IntentEditor({ intent, jsonText, jsonError, sourceName, 
                 const blk = Math.max(4, nextPowerOfTwo(Math.max(1, v.hosts) + 2));
                 const pfx = blockToPrefix(blk);
                 return (
-                  <div key={n} className="grid grid-cols-[56px_1fr_64px_34px] items-center gap-1.5 sm:grid-cols-[56px_1fr_64px_auto_34px]">
+                  <div key={n} className="grid grid-cols-[56px_1fr_64px_40px] items-center gap-1.5 sm:grid-cols-[56px_1fr_64px_auto_34px]">
                     <input id={`vlan-id-${n}`} name={`vlan-id-${n}`} aria-label={`VLAN ${n + 1} ID`} className="input font-mono tabular-nums" type="number" value={v.id} onChange={(e) => set({ hq_vlans: intent.hq_vlans.map((x, k) => (k === n ? { ...x, id: num(e.target.value) } : x)) })} />
                     <input id={`vlan-name-${n}`} name={`vlan-name-${n}`} aria-label={`VLAN ${n + 1} Name`} className="input" value={v.name} onChange={(e) => set({ hq_vlans: intent.hq_vlans.map((x, k) => (k === n ? { ...x, name: e.target.value } : x)) })} />
                     <input id={`vlan-hosts-${n}`} name={`vlan-hosts-${n}`} aria-label={`VLAN ${n + 1} Hosts`} className="input font-mono tabular-nums" type="number" value={v.hosts} onChange={(e) => set({ hq_vlans: intent.hq_vlans.map((x, k) => (k === n ? { ...x, hosts: num(e.target.value) } : x)) })} />
@@ -499,7 +500,7 @@ export default function IntentEditor({ intent, jsonText, jsonError, sourceName, 
               </button>
             </div>
             {intent.branches.length > 0 && (
-              <div className="mb-1 grid grid-cols-[1fr_76px_34px] gap-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+              <div className="mb-1 grid grid-cols-[1fr_76px_40px] gap-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted sm:grid-cols-[1fr_76px_34px]">
                 <span>Site Name</span>
                 <span>Hosts</span>
                 <span className="sr-only">Actions</span>
@@ -507,7 +508,7 @@ export default function IntentEditor({ intent, jsonText, jsonError, sourceName, 
             )}
             <div className="space-y-1.5">
               {intent.branches.map((b, n) => (
-                <div key={n} className="grid grid-cols-[1fr_76px_34px] items-center gap-1.5">
+                <div key={n} className="grid grid-cols-[1fr_76px_40px] items-center gap-1.5 sm:grid-cols-[1fr_76px_34px]">
                   <input id={`branch-name-${n}`} name={`branch-name-${n}`} aria-label={`Branch ${n + 1} Name`} className="input" value={b.name} onChange={(e) => set({ branches: intent.branches.map((x, k) => (k === n ? { ...x, name: e.target.value } : x)) })} />
                   <input id={`branch-hosts-${n}`} name={`branch-hosts-${n}`} aria-label={`Branch ${n + 1} Hosts`} className="input font-mono tabular-nums" type="number" value={b.hosts} onChange={(e) => set({ branches: intent.branches.map((x, k) => (k === n ? { ...x, hosts: num(e.target.value) } : x)) })} />
                   <button type="button" aria-label={`Remove branch ${b.name}`} className="btn !px-0 hover:!border-red-500 hover:!text-red-500" onClick={() => set({ branches: intent.branches.filter((_, k) => k !== n) })}>

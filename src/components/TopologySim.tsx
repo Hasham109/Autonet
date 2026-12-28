@@ -203,6 +203,10 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
           </div>
         </div>
 
+        <div className="border-b border-line/50 bg-surface/35 px-3 py-1.5 text-[10.5px] text-muted sm:hidden">
+          Swipe diagram sideways to inspect all 4 zones, or tap link buttons below to simulate failover.
+        </div>
+
         <div className="noc-grid relative overflow-x-auto p-2">
           <svg viewBox={`0 0 865 ${H}`} className="w-full min-w-[540px]" role="img" aria-label={`Interactive 4-zone topology diagram. Status: ${status.label}`}>
             {zoneBox(20, 60, 190, 340, "ZONE 1 · CORPORATE HQ", "#10b981")}
@@ -353,7 +357,7 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
                   type="button"
                   aria-pressed={down}
                   onClick={() => toggleLink(w.id)}
-                  className={`focus-ring inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors duration-150 ${
+                  className={`focus-ring inline-flex min-h-[38px] cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors duration-150 sm:min-h-[30px] ${
                     down
                       ? "border-red-500/50 bg-red-500/15 text-red-600 dark:text-red-300"
                       : active
@@ -421,7 +425,7 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
             {status.label}
           </span>
         </div>
-        <pre className="min-h-[380px] flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[11px] leading-relaxed text-slate-200" data-testid="terminal">
+        <pre className="h-[340px] flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[11px] leading-relaxed text-slate-200 sm:h-auto sm:min-h-[380px]" data-testid="terminal">
           {(termTab === "pc" ? term : iosTerm).join("\n")}
         </pre>
       </section>

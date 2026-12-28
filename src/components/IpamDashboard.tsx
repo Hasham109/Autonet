@@ -273,7 +273,7 @@ export default function IpamDashboard({ plan, stale, staleMessage }: { plan: Com
                   type="button"
                   aria-pressed={active}
                   onClick={() => setFilterType(t)}
-                  className={`focus-ring min-h-[30px] cursor-pointer rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold tabular-nums transition-colors duration-150 ${
+                  className={`focus-ring min-h-[38px] cursor-pointer touch-manipulation rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold tabular-nums transition-colors duration-150 sm:min-h-[30px] ${
                     active ? "btn-blue" : "border border-line bg-card/75 text-muted hover:border-sky/60 hover:text-ink"
                   }`}
                 >
@@ -297,8 +297,93 @@ export default function IpamDashboard({ plan, stale, staleMessage }: { plan: Com
           </div>
         </div>
 
-        {/* IPAM Table */}
-        <div className="min-h-0 flex-1 overflow-auto">
+        {/* Mobile Card View (< md) for phone-friendly reading without horizontal table panning */}
+        <div className="space-y-2.5 p-3 md:hidden">
+          {rows.map((s) => {
+            const rowId = `mob-${s.type}-${s.name}-${s.network}`;
+            const cidr = `${s.network}/${s.prefix}`;
+            return (
+              <article key={rowId} className="rounded-xl border border-line/80 bg-code/75 p-3 text-xs">
+                <div className="mb-2 flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-ink">{s.name}</span>
+                      {s.vlan !== null && (
+                        <span className="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted">
+                          VLAN {s.vlan}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
+                      {zoneIcon(s.zone)}
+                      <span>{s.zone.replace(/Zone \d: /, "")}</span>
+                    </div>
+                  </div>
+                  <span
+                    className="shrink-0 rounded px-1.5 py-0.5 font-sans text-[9.5px] font-bold text-slate-950"
+                    style={{ background: COLORS[s.type] }}
+                  >
+                    {s.type}
+                  </span>
+                </div>
+
+                <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-line/70 bg-surface/60 px-2.5 py-1.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">Network</span>
+                  <button
+                    type="button"
+                    aria-label={`Copy ${cidr} for ${s.name}`}
+                    onClick={() => void copyCell(rowId, cidr)}
+                    className="focus-ring inline-flex min-h-[32px] cursor-pointer touch-manipulation items-center gap-1.5 rounded font-mono text-xs font-semibold tabular-nums text-sky"
+                  >
+                    {cidr}
+                    {copiedKey === rowId ? <Check size={12} className="text-emerald" /> : <Copy size={12} />}
+                  </button>
+                </div>
+
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 font-mono text-[11px] tabular-nums">
+                  <div>
+                    <dt className="font-sans text-[9.5px] uppercase text-muted">Mask</dt>
+                    <dd className="text-ink">{s.mask}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-sans text-[9.5px] uppercase text-muted">Gateway</dt>
+                    <dd className="text-ink">{s.type === "WAN" ? "—" : s.gateway}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-sans text-[9.5px] uppercase text-muted">Usable Range</dt>
+                    <dd className="text-ink">
+                      {s.firstUsable} – {s.lastUsable}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-sans text-[9.5px] uppercase text-muted">Broadcast / Hosts</dt>
+                    <dd className="text-ink">
+                      {s.broadcast} ({s.type === "WAN" ? 2 : s.reqHosts})
+                    </dd>
+                  </div>
+                </dl>
+              </article>
+            );
+          })}
+          {rows.length === 0 && (
+            <div className="py-6 text-center text-xs text-muted">
+              No subnets match &ldquo;{query}&rdquo;.{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterType("ALL");
+                  setQuery("");
+                }}
+                className="focus-ring cursor-pointer rounded font-semibold text-sky underline underline-offset-2"
+              >
+                Reset filters
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Desktop & Tablet IPAM Table (>= md) */}
+        <div className="hidden min-h-0 flex-1 overflow-auto md:block">
           <table className="w-full min-w-[860px] border-collapse font-mono text-[11px] tabular-nums">
             <caption className="sr-only">Compiled IPv4 subnets, masks, wildcards, gateways, and usable IP ranges</caption>
             <thead className="sticky top-0 z-10 bg-surface text-left text-[9.5px] uppercase tracking-wider text-muted">

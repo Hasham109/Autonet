@@ -166,11 +166,42 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [doCompile]);
 
-  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
-    { id: "compiler", label: "Compiler Workspace", icon: <Code2 size={15} /> },
-    { id: "topology", label: "Topology & Failover", icon: <Workflow size={15} /> },
-    { id: "wireshark", label: "Wireshark SOC Guide", icon: <Shield size={15} /> },
+  const tabs: { id: Tab; label: string; shortLabel: string; icon: React.ReactNode }[] = [
+    { id: "compiler", label: "Compiler Workspace", shortLabel: "Compiler", icon: <Code2 size={15} /> },
+    { id: "topology", label: "Topology & Failover", shortLabel: "Topology", icon: <Workflow size={15} /> },
+    { id: "wireshark", label: "Wireshark SOC Guide", shortLabel: "SOC Guide", icon: <Shield size={15} /> },
   ];
+
+  const themeToggle = (
+    <div
+      role="group"
+      aria-label="Color theme"
+      className="flex shrink-0 items-center gap-0.5 rounded-full border border-line bg-card/90 p-0.5 shadow-sm"
+    >
+      <button
+        type="button"
+        aria-label="Light mode"
+        aria-pressed={theme === "light"}
+        onClick={() => setTheme("light")}
+        className={`focus-ring flex h-9 w-9 cursor-pointer touch-manipulation items-center justify-center rounded-full transition-colors duration-150 sm:h-8 sm:w-8 ${
+          theme === "light" ? "bg-amberx/20 text-amberx ring-1 ring-amberx/40" : "text-muted hover:text-amberx"
+        }`}
+      >
+        <Sun size={14} />
+      </button>
+      <button
+        type="button"
+        aria-label="Dark mode"
+        aria-pressed={theme === "dark"}
+        onClick={() => setTheme("dark")}
+        className={`focus-ring flex h-9 w-9 cursor-pointer touch-manipulation items-center justify-center rounded-full transition-colors duration-150 sm:h-8 sm:w-8 ${
+          theme === "dark" ? "bg-surface text-sky ring-1 ring-sky/40" : "text-muted hover:text-ink"
+        }`}
+      >
+        <Moon size={13} />
+      </button>
+    </div>
+  );
 
   const statusBadge = compileError
     ? { dot: "bg-red-500", text: "text-red-600 dark:text-red-400", label: "COMPILE HALTED" }
@@ -213,16 +244,16 @@ export default function App() {
 
       {/* Left Navigation Sidebar */}
       <aside className="relative z-10 flex shrink-0 flex-col justify-between overflow-hidden border-b border-line/70 bg-card/65 px-3 py-2.5 backdrop-blur-md xl:w-[180px] xl:border-b-0 xl:border-r-0 xl:bg-transparent xl:py-4 xl:backdrop-blur-none">
-        <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between xl:flex-col xl:items-stretch xl:gap-5">
-          {/* Brand Logo */}
+        <div className="relative z-10 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between xl:flex-col xl:items-stretch xl:gap-5">
+          {/* Brand Logo (+ mobile theme toggle so dark/light stays top-right on phones) */}
           <div className="flex items-center justify-between gap-2.5 xl:flex-col xl:items-center xl:gap-1.5 xl:px-1 xl:pt-1 xl:text-center">
             <div className="flex items-center gap-2.5 xl:flex-col xl:items-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-sky/45 bg-gradient-to-br from-cobalt/35 to-sky/20 text-sky shadow-[0_0_26px_rgba(56,189,248,0.4)]">
-                <ShieldLock size={24} />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky/45 bg-gradient-to-br from-cobalt/35 to-sky/20 text-sky shadow-[0_0_26px_rgba(56,189,248,0.4)] xl:h-11 xl:w-11">
+                <ShieldLock size={22} />
               </div>
               <div>
-                <div className="flex items-center justify-center gap-2">
-                  <span className="text-xl font-bold tracking-tight text-ink">AutoNet</span>
+                <div className="flex items-center justify-start gap-2 xl:justify-center">
+                  <span className="text-lg font-bold tracking-tight text-ink xl:text-xl">AutoNet</span>
                   <span className="rounded border border-sky/30 bg-sky/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-sky xl:hidden">
                     v2.1
                   </span>
@@ -232,10 +263,11 @@ export default function App() {
                 </p>
               </div>
             </div>
+            <div className="sm:hidden">{themeToggle}</div>
           </div>
 
-          {/* Nav Links */}
-          <nav className="flex flex-wrap gap-1.5 xl:flex-col xl:gap-2" aria-label="Primary workspace navigation">
+          {/* Nav Links: clean 3-tab strip on phones, full labels on tablet/desktop */}
+          <nav className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap xl:flex-col xl:gap-2" aria-label="Primary workspace navigation">
             {tabs.map((t) => {
               const active = tab === t.id;
               return (
@@ -244,14 +276,15 @@ export default function App() {
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => setTab(t.id)}
-                  className={`focus-ring flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors duration-150 sm:flex-initial xl:justify-start ${
+                  className={`focus-ring flex min-h-[42px] cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-medium transition-colors duration-150 sm:min-h-[40px] sm:gap-2.5 sm:px-3 sm:text-left xl:justify-start ${
                     active
                       ? "btn-blue font-semibold"
                       : "border border-line/60 bg-surface/35 text-muted hover:border-line hover:bg-surface/75 hover:text-ink xl:border-transparent xl:bg-transparent"
                   }`}
                 >
                   <span className={active ? "text-white" : "text-sky"}>{t.icon}</span>
-                  <span className="leading-tight">{t.label}</span>
+                  <span className="sm:hidden leading-tight">{t.shortLabel}</span>
+                  <span className="hidden leading-tight sm:inline">{t.label}</span>
                 </button>
               );
             })}
@@ -288,17 +321,17 @@ export default function App() {
       {/* Main Content Area */}
       <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Top Action Bar */}
-        <header className="flex flex-wrap items-center gap-2.5 px-3 pb-2.5 pt-3.5 sm:px-4">
-          <div className="flex w-full flex-wrap items-center justify-end gap-2.5">
+        <header className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-2.5 sm:gap-2.5 sm:px-4 sm:pb-2.5 sm:pt-3.5">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:gap-2.5">
             {/* Preset Selector Pill */}
-            <label htmlFor="preset-select" className="flex min-h-[36px] basis-full cursor-pointer items-center gap-2 rounded-xl border border-line bg-card/90 px-3 py-1.5 shadow-sm backdrop-blur-md focus-within:ring-2 focus-within:ring-sky sm:basis-auto">
+            <label htmlFor="preset-select" className="flex min-h-[42px] basis-full cursor-pointer items-center gap-2 rounded-xl border border-line bg-card/90 px-3 py-1.5 shadow-sm backdrop-blur-md focus-within:ring-2 focus-within:ring-sky sm:min-h-[36px] sm:basis-auto">
               <Building2 size={14} className="shrink-0 text-sky" />
               <span className="sr-only">Network preset</span>
               <select
                 id="preset-select"
                 name="preset"
                 aria-label="Network preset"
-                className="w-full cursor-pointer bg-transparent text-xs font-medium text-ink outline-none"
+                className="w-full cursor-pointer bg-transparent text-base font-medium text-ink outline-none sm:text-xs"
                 value={preset}
                 onChange={(e) => loadPreset(e.target.value)}
               >
@@ -319,7 +352,7 @@ export default function App() {
             <button
               type="button"
               title="Compile network intent (Ctrl+Enter)"
-              className={`btn btn-primary !min-h-[36px] !rounded-xl !px-4 font-semibold ${
+              className={`btn btn-primary min-w-[100px] flex-1 !rounded-xl !px-4 font-semibold sm:flex-initial ${
                 flash ? "ring-2 ring-emerald" : isDirty ? "ring-2 ring-amberx/80" : ""
               }`}
               onClick={doCompile}
@@ -329,7 +362,7 @@ export default function App() {
 
             <button
               type="button"
-              className="btn !min-h-[36px] !rounded-xl !px-3"
+              className="btn !rounded-xl !px-3"
               disabled={!shown?.plan}
               onClick={() =>
                 shown.plan &&
@@ -341,46 +374,14 @@ export default function App() {
 
             <button
               type="button"
-              className="btn !min-h-[36px] !rounded-xl !px-3"
+              className="btn !rounded-xl !px-3"
               disabled={!shown?.plan}
               onClick={() => shown?.plan && downloadCsv("ipam_matrix.csv", ipamCsv(shown.plan))}
             >
               <FileSpreadsheet size={13} /> IPAM (.csv)
             </button>
 
-            {/* Dual Sun/Moon Theme Pill Toggle */}
-            <div
-              role="group"
-              aria-label="Color theme"
-              className="flex items-center gap-0.5 rounded-full border border-line bg-card/90 p-0.5 shadow-sm"
-            >
-              <button
-                type="button"
-                aria-label="Light mode"
-                aria-pressed={theme === "light"}
-                onClick={() => setTheme("light")}
-                className={`focus-ring flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 ${
-                  theme === "light"
-                    ? "bg-amberx/20 text-amberx ring-1 ring-amberx/40"
-                    : "text-muted hover:text-amberx"
-                }`}
-              >
-                <Sun size={14} />
-              </button>
-              <button
-                type="button"
-                aria-label="Dark mode"
-                aria-pressed={theme === "dark"}
-                onClick={() => setTheme("dark")}
-                className={`focus-ring flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 ${
-                  theme === "dark"
-                    ? "bg-surface text-sky ring-1 ring-sky/40"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                <Moon size={13} />
-              </button>
-            </div>
+            <div className="hidden sm:block">{themeToggle}</div>
           </div>
         </header>
 

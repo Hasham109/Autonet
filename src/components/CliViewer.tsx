@@ -63,8 +63,8 @@ export default function CliViewer({ configs }: { configs: DeviceConfig[] }) {
         </span>
       </div>
 
-      {/* Device Tabs Grid */}
-      <div className="flex flex-wrap gap-1.5 border-b border-line/70 p-3" role="tablist" aria-label="Device configuration scripts">
+      {/* Device Tabs Grid (horizontally swipeable strip on phones, wrapped grid on tablet/desktop) */}
+      <div className="flex flex-nowrap gap-1.5 overflow-x-auto border-b border-line/70 p-3 sm:flex-wrap" role="tablist" aria-label="Device configuration scripts">
         {configs.map((c) => {
           const role = ROLE_TAG[c.kind];
           const active = c.name === cur?.name;
@@ -75,7 +75,7 @@ export default function CliViewer({ configs }: { configs: DeviceConfig[] }) {
               role="tab"
               aria-selected={active}
               onClick={() => setSel(c.name)}
-              className={`focus-ring inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-[10.5px] transition-colors duration-150 ${
+              className={`focus-ring inline-flex min-h-[38px] shrink-0 cursor-pointer touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 font-mono text-[10.5px] transition-colors duration-150 sm:min-h-[32px] ${
                 active
                   ? "btn-blue font-semibold"
                   : "border border-line bg-surface/75 text-muted hover:border-sky/60 hover:text-ink"
@@ -133,7 +133,7 @@ export default function CliViewer({ configs }: { configs: DeviceConfig[] }) {
 
           <div className="min-h-0 flex-1 p-2.5 pt-2">
             <pre
-              className="h-full min-h-[260px] overflow-auto rounded-xl border border-line bg-code p-2.5 font-mono text-[11px] leading-[1.6] text-ink"
+              className="h-[320px] overflow-auto rounded-xl border border-line bg-code p-2.5 font-mono text-[11px] leading-[1.6] text-ink sm:h-[380px] xl:h-full xl:min-h-[260px]"
               data-testid="cli"
             >
               {visibleLines.map(({ l, num }) => (
