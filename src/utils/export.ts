@@ -18,6 +18,10 @@ export function downloadCsv(filename: string, text: string) {
   download(filename, text, "text/csv");
 }
 
+export function downloadJson(filename: string, data: unknown) {
+  download(filename, JSON.stringify(data, null, 2) + "\n", "application/json");
+}
+
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);

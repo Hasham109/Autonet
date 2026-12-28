@@ -1,24 +1,144 @@
-import { useState } from "react";
-import { AlertTriangle, Braces, Plus, SlidersHorizontal, Trash2, Wand2 } from "./icons";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Braces, Check, Download, Link2, Plus, SlidersHorizontal, Trash2, Upload, Wand2, X } from "./icons";
 import type { NetworkIntent, RoutingProtocol } from "../types/network";
+import { downloadJson } from "../utils/export";
+import { fetchIntentFromUrl, validateImportFile } from "../utils/intentImport";
 
 interface Props {
   intent: NetworkIntent;
   jsonText: string;
   jsonError: string | null;
+  sourceName: string;
   onJson: (t: string) => void;
   onIntent: (i: NetworkIntent) => void;
+  onImportJson: (text: string, sourceLabel: string) => { ok: boolean; error?: string };
   onFormat: () => void;
 }
 
-export default function IntentEditor({ intent, jsonText, jsonError, onJson, onIntent, onFormat }: Props) {
+export default function IntentEditor({ intent, jsonText, jsonError, sourceName, onJson, onIntent, onImportJson, onFormat }: Props) {
   const [mode, setMode] = useState<"json" | "visual">("json");
-  const set = (patch: Partial<NetworkIntent>) => onIntent({ ...intent, ...patch });
+  const [isDragging, setIsDragging] = useState(false);
+  const [showUrlBar, setShowUrlBar] = useState(false);
+  const [urlInput, setUrlInput] = useState("");
+  const [fetching, setFetching] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const dragDepth = useRef(0);
+
+  useEffect(() => {
+    if (!importNotice) return;
+    const id = setTimeout(() => setImportNotice(null), 3500);
+    return () => clearTimeout(id);
+  }, [importNotice]);
+
+  const set = (patch: Partial<NetworkIntent>) => {
+    setImportError(null);
+    onIntent({ ...intent, ...patch });
+  };
   const setSec = (patch: Partial<NetworkIntent["security"]>) => set({ security: { ...intent.security, ...patch } });
   const num = (v: string) => (v === "" ? 0 : Math.max(0, Math.floor(Number(v)) || 0));
 
+  const applyImportedText = (text: string, label: string) => {
+    const res = onImportJson(text, label);
+    if (res.ok) {
+      setImportError(null);
+      setImportNotice(`Loaded ${label} — click Compile to apply`);
+      setShowUrlBar(false);
+    } else {
+      setImportNotice(null);
+      // Switch to JSON view so the user can inspect and fix invalid uploaded JSON immediately.
+      setMode("json");
+    }
+  };
+
+  const handleFile = async (file: File) => {
+    setImportError(null);
+    const err = validateImportFile(file);
+    if (err) {
+      setImportNotice(null);
+      setImportError(err);
+      return;
+    }
+    try {
+      const text = await file.text();
+      applyImportedText(text, file.name);
+    } catch {
+      setImportError(`Could not read file "${file.name}".`);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) void handleFile(file);
+  };
+
+  const handleUrlSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (fetching) return;
+    setImportError(null);
+    setImportNotice(null);
+    setFetching(true);
+    const res = await fetchIntentFromUrl(urlInput);
+    setFetching(false);
+    if (!res.ok) {
+      setImportError(res.error);
+      return;
+    }
+    applyImportedText(res.text, res.sourceLabel);
+  };
+
+  const hasFiles = (dt: DataTransfer | null) => Boolean(dt && Array.from(dt.types).includes("Files"));
+
+  const handleDragEnter = (e: React.DragEvent) => {
+    if (!hasFiles(e.dataTransfer)) return;
+    e.preventDefault();
+    dragDepth.current += 1;
+    setIsDragging(true);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    if (!hasFiles(e.dataTransfer)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    if (!hasFiles(e.dataTransfer)) return;
+    e.preventDefault();
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    if (!hasFiles(e.dataTransfer)) return;
+    e.preventDefault();
+    dragDepth.current = 0;
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) void handleFile(file);
+  };
+
+  const saveFilename = `${intent.network_name.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_|_$/g, "") || "network_intent"}.json`;
+
   return (
-    <section className="flex min-h-0 flex-col rounded-lg border border-line bg-card">
+    <section
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className="relative flex min-h-0 flex-col rounded-lg border border-line bg-card"
+    >
+      {isDragging && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-emerald bg-canvas/90 p-4 text-center backdrop-blur-sm">
+          <Upload size={28} className="text-emerald" />
+          <div className="text-xs font-semibold text-emerald">Drop JSON intent file here</div>
+          <div className="font-mono text-[10px] text-slate-400">Accepts .json files up to 1 MB</div>
+        </div>
+      )}
+
       <div className="flex items-center gap-1 border-b border-line p-2">
         <button onClick={() => setMode("json")} className={`btn ${mode === "json" ? "!border-emerald !text-emerald" : ""}`}>
           <Braces size={12} /> JSON
@@ -26,8 +146,78 @@ export default function IntentEditor({ intent, jsonText, jsonError, onJson, onIn
         <button onClick={() => setMode("visual")} className={`btn ${mode === "visual" ? "!border-emerald !text-emerald" : ""}`}>
           <SlidersHorizontal size={12} /> Visual
         </button>
-        <span className="ml-auto font-mono text-[10px] text-slate-500">network_intent.json</span>
+        <span title={sourceName} className="ml-auto max-w-[150px] truncate font-mono text-[10px] text-slate-400">
+          {sourceName}
+        </span>
       </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-canvas/40 px-2 py-1.5">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          aria-label="Upload JSON file"
+          className="hidden"
+          onChange={handleFileChange}
+        />
+        <button type="button" className="btn" onClick={() => fileInputRef.current?.click()}>
+          <Upload size={12} /> Upload .json
+        </button>
+        <button
+          type="button"
+          aria-expanded={showUrlBar}
+          className={`btn ${showUrlBar ? "!border-sky !text-sky" : ""}`}
+          onClick={() => {
+            setShowUrlBar((s) => !s);
+            setImportError(null);
+          }}
+        >
+          <Link2 size={12} /> From URL
+        </button>
+        <button type="button" className="btn ml-auto" onClick={() => downloadJson(saveFilename, intent)} title="Download current intent as JSON">
+          <Download size={12} /> Save .json
+        </button>
+      </div>
+
+      {showUrlBar && (
+        <form onSubmit={handleUrlSubmit} className="border-b border-line bg-canvas/70 p-2">
+          <div className="flex items-center gap-1.5">
+            <input
+              type="url"
+              aria-label="Remote JSON URL"
+              placeholder="https://raw.githubusercontent.com/.../intent.json"
+              value={urlInput}
+              onChange={(e) => setUrlInput(e.target.value)}
+              className="input font-mono"
+              autoFocus
+            />
+            <button type="submit" disabled={fetching} className="btn btn-primary shrink-0">
+              {fetching ? "Fetching..." : "Fetch"}
+            </button>
+            <button type="button" aria-label="Close URL import" className="btn !px-1.5" onClick={() => setShowUrlBar(false)}>
+              <X size={12} />
+            </button>
+          </div>
+          <p className="mt-1 text-[10px] text-slate-500">Fetch public JSON specs (e.g., GitHub Raw, Gist, or CORS-enabled endpoints).</p>
+        </form>
+      )}
+
+      {importNotice && (
+        <div role="status" className="flex items-center gap-2 border-b border-emerald/40 bg-emerald/10 px-2 py-1.5 font-mono text-[11px] text-emerald">
+          <Check size={13} className="shrink-0" />
+          <span className="truncate">{importNotice}</span>
+        </div>
+      )}
+
+      {importError && (
+        <div role="alert" className="flex items-start gap-2 border-b border-red-900 bg-red-950/60 p-2 font-mono text-[11px] text-red-300">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+          <span className="flex-1">{importError}</span>
+          <button type="button" aria-label="Dismiss import error" className="text-red-300 hover:text-red-100" onClick={() => setImportError(null)}>
+            <X size={12} />
+          </button>
+        </div>
+      )}
 
       {jsonError && (
         <div role="alert" className="flex gap-2 border-b border-red-900 bg-red-950/60 p-2 font-mono text-[11px] text-red-300">
@@ -38,16 +228,20 @@ export default function IntentEditor({ intent, jsonText, jsonError, onJson, onIn
 
       {mode === "json" ? (
         <div className="flex min-h-0 flex-1 flex-col p-2">
-          <div className="mb-2">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <button className="btn" onClick={onFormat}>
               <Wand2 size={12} /> Format JSON
             </button>
+            <span className="font-mono text-[10px] text-slate-500">or drag &amp; drop a .json file</span>
           </div>
           <textarea
             aria-label="Network intent JSON"
             spellCheck={false}
             value={jsonText}
-            onChange={(e) => onJson(e.target.value)}
+            onChange={(e) => {
+              setImportError(null);
+              onJson(e.target.value);
+            }}
             className="min-h-[300px] flex-1 resize-none rounded-md border border-line bg-canvas p-2 font-mono text-[11px] leading-relaxed text-sky outline-none focus:border-emerald"
           />
         </div>

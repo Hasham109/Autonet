@@ -2,7 +2,7 @@ import type { CompiledPlan, Subnet } from "../types/network";
 
 const COLORS = { VLSM: "#10b981", FLSM: "#f59e0b", WAN: "#a855f7" } as const;
 
-export default function IpamDashboard({ plan, stale }: { plan: CompiledPlan; stale: boolean }) {
+export default function IpamDashboard({ plan, stale, staleMessage }: { plan: CompiledPlan; stale: boolean; staleMessage?: string }) {
   const e = plan.efficiency;
   const base = plan.lan[0].networkInt;
   const rows: Subnet[] = [...plan.lan, ...plan.wan.map((w) => w.subnet)];
@@ -13,7 +13,7 @@ export default function IpamDashboard({ plan, stale }: { plan: CompiledPlan; sta
     <section className="flex min-h-0 flex-col rounded-lg border border-line bg-card">
       <div className="flex items-center gap-2 border-b border-line p-2 text-xs font-semibold">
         IPAM &amp; Efficiency Audit
-        {stale && <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amberx">showing last valid plan</span>}
+        {stale && <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amberx">{staleMessage ?? "showing last valid plan"}</span>}
       </div>
 
       <div className="grid grid-cols-[auto_1fr] items-center gap-4 border-b border-line p-3">

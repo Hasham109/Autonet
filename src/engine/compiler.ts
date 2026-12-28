@@ -68,6 +68,7 @@ export function validateIntent(x: unknown): string[] {
   const z = i.server_zone;
   if (!z || typeof z !== "object") errs.push(`"server_zone" object is required.`);
   else {
+    str(z.name, "server_zone.name");
     if (!Number.isInteger(z.hosts) || z.hosts < 1) errs.push(`server_zone.hosts must be an integer ≥ 1.`);
     for (const k of ["dhcp_offset", "dns_offset", "https_offset"] as const)
       if (!Number.isInteger(z[k]) || z[k] < 2) errs.push(`server_zone.${k} must be an integer ≥ 2.`);

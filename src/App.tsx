@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Download, FileSpreadsheet, Network, Play, Shield, Terminal, Workflow } from "./components/icons";
 import { PRESETS } from "./data/presets";
 import { compile } from "./engine/compiler";
 import { generateConfigs } from "./engine/iosGenerator";
-import { validateIntent } from "./engine/compiler";
-import type { NetworkIntent } from "./types/network";
+import { parseIntentText } from "./utils/intentImport";
+import type { CompiledPlan, DeviceConfig, NetworkIntent } from "./types/network";
 import IntentEditor from "./components/IntentEditor";
 import IpamDashboard from "./components/IpamDashboard";
 import CliViewer from "./components/CliViewer";
@@ -16,29 +16,34 @@ type Tab = "compiler" | "topology" | "wireshark";
 
 const fmt = (i: NetworkIntent) => JSON.stringify(i, null, 2);
 
+interface CompileState {
+  plan: CompiledPlan | null;
+  configs: DeviceConfig[];
+  error: string | null;
+}
+
+function runCompile(intent: NetworkIntent): CompileState {
+  try {
+    const plan = compile(intent);
+    return { plan, configs: generateConfigs(plan), error: null };
+  } catch (e) {
+    return { plan: null, configs: [], error: (e as Error).message };
+  }
+}
+
 export default function App() {
   const [preset, setPreset] = useState("enterprise");
-  const [intent, setIntent] = useState<NetworkIntent>(PRESETS.enterprise.intent);
-  const [jsonText, setJsonText] = useState(fmt(PRESETS.enterprise.intent));
+  const [intent, setIntent] = useState<NetworkIntent>(() => structuredClone(PRESETS.enterprise.intent));
+  const [jsonText, setJsonText] = useState(() => fmt(PRESETS.enterprise.intent));
   const [jsonError, setJsonError] = useState<string | null>(null);
+  const [sourceName, setSourceName] = useState("network_intent.json");
   const [tab, setTab] = useState<Tab>("compiler");
-  const [tick, setTick] = useState(0);
+  const [compiled, setCompiled] = useState<CompileState>(() => runCompile(PRESETS.enterprise.intent));
+  const [compileError, setCompileError] = useState<string | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
   const [flash, setFlash] = useState(false);
 
-  const result = useMemo(() => {
-    void tick;
-    try {
-      const plan = compile(intent);
-      return { plan, configs: generateConfigs(plan), error: null as string | null };
-    } catch (e) {
-      return { plan: null, configs: [], error: (e as Error).message };
-    }
-  }, [intent, tick]);
-
-  // keep the last good plan so other tabs don't blank out on a transient error
-  const [lastGood, setLastGood] = useState<typeof result | null>(null);
-  if (result.plan && lastGood?.plan !== result.plan) setLastGood(result);
-  const shown = result.plan ? result : lastGood;
+  const shown = compiled;
 
   const loadPreset = (k: string) => {
     setPreset(k);
@@ -46,31 +51,65 @@ export default function App() {
     setIntent(i);
     setJsonText(fmt(i));
     setJsonError(null);
+    setCompileError(null);
+    setSourceName("network_intent.json");
+    setIsDirty(true);
   };
 
   const onJson = (text: string) => {
     setJsonText(text);
-    try {
-      const parsed = JSON.parse(text);
-      const errs = validateIntent(parsed);
-      if (errs.length) setJsonError(errs.join(" "));
-      else {
-        setJsonError(null);
-        setIntent(parsed);
-      }
-    } catch (e) {
-      setJsonError("JSON syntax error: " + (e as Error).message);
+    setCompileError(null);
+    setIsDirty(true);
+    const res = parseIntentText(text);
+    if (res.ok) {
+      setJsonError(null);
+      setIntent(res.intent);
+    } else {
+      setJsonError(res.error);
     }
+  };
+
+  const onImportJson = (text: string, label: string): { ok: boolean; error?: string } => {
+    const res = parseIntentText(text);
+    setSourceName(label);
+    setCompileError(null);
+    setIsDirty(true);
+    if (res.ok) {
+      setIntent(res.intent);
+      setJsonText(res.formatted);
+      setJsonError(null);
+      return { ok: true };
+    }
+    setJsonText(text);
+    setJsonError(res.error);
+    return { ok: false, error: res.error };
   };
 
   const onIntent = (i: NetworkIntent) => {
     setIntent(i);
     setJsonText(fmt(i));
     setJsonError(null);
+    setCompileError(null);
+    setIsDirty(true);
   };
 
   const doCompile = () => {
-    setTick((t) => t + 1);
+    const parsed = parseIntentText(jsonText);
+    if (!parsed.ok) {
+      setJsonError(parsed.error);
+      setCompileError(parsed.error);
+      return;
+    }
+    const next = runCompile(parsed.intent);
+    if (next.error) {
+      setCompileError(next.error);
+      return;
+    }
+    setCompiled(next);
+    setIntent(parsed.intent);
+    setJsonError(null);
+    setCompileError(null);
+    setIsDirty(false);
     setFlash(true);
     setTimeout(() => setFlash(false), 700);
   };
@@ -109,10 +148,18 @@ export default function App() {
               </option>
             ))}
           </select>
-          <button className={`btn btn-primary ${flash ? "ring-2 ring-emerald/60" : ""}`} onClick={doCompile}>
+          {isDirty && (
+            <span className="rounded bg-amber-500/20 px-2 py-1 font-mono text-[10px] font-semibold text-amberx">
+              Pending changes
+            </span>
+          )}
+          <button
+            className={`btn btn-primary ${flash ? "ring-2 ring-emerald/60" : isDirty ? "ring-2 ring-amber-400/70" : ""}`}
+            onClick={doCompile}
+          >
             <Play size={12} /> Compile
           </button>
-          <button className="btn" disabled={!shown?.plan} onClick={() => shown && downloadText(`${intent.network_name.replace(/\W+/g, "_")}_all_configs.txt`, bundleConfigs(shown.configs))}>
+          <button className="btn" disabled={!shown?.plan} onClick={() => shown.plan && downloadText(`${shown.plan.intent.network_name.replace(/\W+/g, "_")}_all_configs.txt`, bundleConfigs(shown.configs))}>
             <Download size={12} /> Export All (.txt)
           </button>
           <button className="btn" disabled={!shown?.plan} onClick={() => shown?.plan && downloadCsv("ipam_matrix.csv", ipamCsv(shown.plan))}>
@@ -121,17 +168,25 @@ export default function App() {
         </div>
       </header>
 
-      {result.error && (
+      {compileError && (
         <div role="alert" className="border-b border-red-900 bg-red-950/60 px-4 py-2 font-mono text-xs text-red-300">
-          ⚠ Compilation halted: {result.error}
+          ⚠ Compilation halted: {compileError}
         </div>
       )}
 
       <main className="min-h-0 flex-1">
         {tab === "compiler" && (
           <div className="grid h-full grid-cols-1 gap-3 p-3 lg:grid-cols-[minmax(300px,1fr)_minmax(0,1.6fr)_minmax(300px,1.1fr)]">
-            <IntentEditor intent={intent} jsonText={jsonText} jsonError={jsonError} onJson={onJson} onIntent={onIntent} onFormat={() => { try { setJsonText(fmt(JSON.parse(jsonText))); } catch { /* keep text */ } }} />
-            {shown?.plan ? <IpamDashboard plan={shown.plan} stale={!!result.error} /> : <Empty />}
+            <IntentEditor intent={intent} jsonText={jsonText} jsonError={jsonError} sourceName={sourceName} onJson={onJson} onIntent={onIntent} onImportJson={onImportJson} onFormat={() => { try { setJsonText(fmt(JSON.parse(jsonText))); } catch { /* keep text */ } }} />
+            {shown?.plan ? (
+              <IpamDashboard
+                plan={shown.plan}
+                stale={isDirty || !!compileError}
+                staleMessage={compileError ? "showing last valid plan" : "pending changes — click Compile"}
+              />
+            ) : (
+              <Empty />
+            )}
             <CliViewer configs={shown?.configs ?? []} />
           </div>
         )}

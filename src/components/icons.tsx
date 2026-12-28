@@ -28,3 +28,6 @@ export const Wand2 = make(["M15 4V2", "M15 16v-2", "M8 9h2", "M20 9h2", "M17.8 1
 export const Check = make(["M20 6L9 17l-5-5"]);
 export const Copy = make(["M9 9h11v11H9z", "M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"]);
 export const RotateCcw = make(["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5"]);
+export const Upload = make(["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M17 8l-5-5-5 5", "M12 3v12"]);
+export const Link2 = make(["M9 17H7A5 5 0 0 1 7 7h2", "M15 7h2a5 5 0 1 1 0 10h-2", "M8 12h8"]);
+export const X = make(["M18 6L6 18", "M6 6l12 12"]);
