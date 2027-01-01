@@ -5,45 +5,47 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-canvas: 3 9 24;
-  --bg-card: 9 21 44;
-  --bg-surface: 14 31 64;
-  --bg-code: 5 12 27;
-  --border-line: 30 62 114;
+  --bg-canvas: 11 17 32;
+  --bg-card: 17 24 39;
+  --bg-surface: 30 41 59;
+  --bg-code: 7 11 20;
+  --bg-terminal: 7 11 20;
+  --border-line: 43 57 79;
   --text-primary: 241 245 249;
-  --text-secondary: 156 175 201;
+  --text-secondary: 148 163 184;
   --accent-emerald: 16 185 129;
   --accent-amber: 245 158 11;
   --accent-sky: 56 189 248;
-  --accent-cobalt: 37 99 235;
+  --accent-cobalt: 59 130 246;
   --accent-wan: 192 132 252;
-  --scroll-thumb: #24457c;
-  --grid-dot: rgba(56, 189, 248, 0.12);
-  --app-bg: radial-gradient(ellipse 60% 45% at 8% 6%, rgba(29, 111, 242, 0.34), transparent 65%),
-    radial-gradient(ellipse 55% 40% at 85% 4%, rgba(14, 165, 233, 0.2), transparent 60%),
-    radial-gradient(ellipse 65% 35% at 50% 100%, rgba(14, 116, 233, 0.22), transparent 65%),
-    linear-gradient(165deg, #030918 0%, #07142e 52%, #030b1d 100%);
+  --accent-danger: 239 68 68;
+  --scroll-thumb: #334155;
+  --grid-dot: rgba(56, 189, 248, 0.1);
+  --app-bg: radial-gradient(ellipse 70% 45% at 15% 0%, rgba(37, 99, 235, 0.12), transparent 60%),
+    radial-gradient(ellipse 55% 40% at 90% 5%, rgba(14, 165, 233, 0.08), transparent 55%),
+    #0b1120;
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg-canvas: 238 244 251;
+  --bg-canvas: 241 245 249;
   --bg-card: 255 255 255;
-  --bg-surface: 241 246 253;
+  --bg-surface: 248 250 252;
   --bg-code: 248 250 252;
-  --border-line: 195 210 230;
+  --bg-terminal: 15 23 42;
+  --border-line: 203 213 225;
   --text-primary: 15 23 42;
-  --text-secondary: 64 78 98;
+  --text-secondary: 71 85 105;
   --accent-emerald: 4 120 87;
   --accent-amber: 180 83 9;
-  --accent-sky: 3 105 161;
-  --accent-cobalt: 29 78 216;
+  --accent-sky: 2 132 199;
+  --accent-cobalt: 37 99 235;
   --accent-wan: 126 34 206;
-  --scroll-thumb: #b6c6dc;
-  --grid-dot: rgba(29, 78, 216, 0.08);
-  --app-bg: radial-gradient(circle at 10% 8%, rgba(56, 189, 248, 0.14), transparent 40%),
-    radial-gradient(circle at 88% 5%, rgba(37, 99, 235, 0.1), transparent 42%),
-    linear-gradient(160deg, #eef4fb 0%, #f8fbff 60%, #edf3fb 100%);
+  --accent-danger: 185 28 28;
+  --scroll-thumb: #cbd5e1;
+  --grid-dot: rgba(37, 99, 235, 0.08);
+  --app-bg: radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.06), transparent 45%),
+    #f1f5f9;
 }
 
 html,
@@ -119,7 +121,7 @@ body {
 }
 
 .focus-ring {
-  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
 }
 
 .svg-link:focus-visible rect {
@@ -128,29 +130,28 @@ body {
 }
 
 .panel {
-  @apply rounded-2xl border border-line/85 bg-card/85 shadow-[0_12px_36px_rgba(2,8,23,0.45)] backdrop-blur-md;
+  @apply rounded-xl border border-line bg-card shadow-sm dark:shadow-[0_4px_24px_rgba(2,6,23,0.45)];
 }
 
 .panel-header {
-  @apply flex items-center gap-2 border-b border-line/70 px-3.5 py-2.5;
+  @apply flex items-center gap-2.5 border-b border-line bg-surface/50 px-4 py-3;
 }
 
 .btn {
-  @apply focus-ring inline-flex min-h-[40px] cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-lg border border-line bg-surface/85 px-2.5 py-1.5 text-xs font-medium text-ink transition-colors duration-150 hover:border-sky hover:text-sky active:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[34px];
+  @apply focus-ring inline-flex min-h-[44px] cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors duration-150 hover:border-cobalt/70 hover:bg-surface/80 hover:text-cobalt active:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[36px];
 }
 
 .btn-blue,
 .btn-primary {
-  background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
-  @apply border-sky/60 text-white shadow-[0_4px_16px_rgba(14,165,233,0.3)] hover:text-white hover:brightness-110;
+  @apply border-cobalt bg-cobalt text-white shadow-sm hover:border-cobalt hover:bg-cobalt/90 hover:text-white;
 }
 
 .input {
-  @apply focus-ring min-h-[40px] w-full rounded-lg border border-line bg-code/95 px-2.5 py-1.5 text-base text-ink transition-colors duration-150 placeholder:text-muted/80 focus:border-sky sm:min-h-[34px] sm:text-xs;
+  @apply focus-ring min-h-[44px] w-full rounded-lg border border-line bg-code px-3 py-1.5 text-base text-ink transition-colors duration-150 placeholder:text-muted/75 focus:border-cobalt sm:min-h-[36px] sm:text-xs;
 }
 
 .label {
-  @apply mb-1 block text-[10.5px] font-semibold uppercase tracking-wider text-muted;
+  @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted;
 }
 
 .skip-link {

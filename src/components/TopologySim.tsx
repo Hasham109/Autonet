@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { RotateCcw, Terminal } from "./icons";
+import { RotateCcw, Terminal, Workflow } from "./icons";
 import type { CompiledPlan } from "../types/network";
 import { shortestPath } from "../engine/pathfinder";
 import { branchRouterName, serverIp } from "../engine/compiler";
@@ -48,14 +48,14 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
     ? {
         label: "UNREACHABLE",
         symbol: "✕",
-        badgeCls: "bg-red-600 text-white",
+        badgeCls: "border-red-700/50 bg-[#b91c1c] text-white",
         termColor: "#f87171",
       }
     : path.nodes.join() === baseline.nodes.join()
       ? {
           label: "PRIMARY OPTIMAL PATH",
           symbol: "●",
-          badgeCls: "bg-[#059669] text-white",
+          badgeCls: "border-emerald/50 bg-[#047857] text-white",
           termColor: "#34d399",
         }
       : {
@@ -66,7 +66,7 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
               .join(", ") || "ALTERNATE PATH"
           }`,
           symbol: "▲",
-          badgeCls: "bg-[#d97706] text-slate-950",
+          badgeCls: "border-amberx/50 bg-[#d97706] text-slate-950",
           termColor: "#fbbf24",
         };
 
@@ -167,55 +167,68 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
 
   const zoneBox = (x: number, y: number, w: number, h: number, label: string, c: string) => (
     <g>
-      <rect x={x} y={y} width={w} height={h} rx="10" fill={c} fillOpacity="0.06" stroke={c} strokeOpacity="0.45" strokeDasharray="4 4" />
-      <text x={x + 10} y={y + 16} fill={c} style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>
+      <rect x={x} y={y} width={w} height={h} rx="10" fill={c} fillOpacity="0.06" stroke={c} strokeOpacity="0.5" strokeDasharray="4 4" />
+      <text x={x + 12} y={y + 18} fill={c} style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>
         {label}
       </text>
     </g>
   );
 
   return (
-    <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(360px,1fr)]">
+    <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[minmax(0,1.45fr)_minmax(380px,1fr)]">
       <section aria-label="4-zone network topology simulator" className="panel flex min-w-0 flex-col overflow-hidden">
-        <div className="panel-header flex-wrap">
-          <div>
-            <h2 className="text-sm font-semibold tracking-tight">4-Zone Mesh WAN &amp; Failover Simulator</h2>
-            <p className="text-[11px] text-muted">Click any fiber link (/30) or toggle link buttons below to test path failover</p>
+        <div className="panel-header flex-wrap justify-between">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <Workflow size={16} className="mt-0.5 shrink-0 text-cobalt dark:text-sky" />
+            <div>
+              <h2 className="text-sm font-semibold tracking-tight text-ink">4-Zone Mesh WAN &amp; Failover Simulator</h2>
+              <p className="text-xs text-muted">Click any fiber link (/30) or toggle link controls below to test path failover</p>
+            </div>
           </div>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {cutCount > 0 && (
-              <span className="rounded-full border border-red-500/45 bg-red-500/15 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-red-600 dark:text-red-300">
+              <span className="rounded-md border border-danger/45 bg-danger/10 px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-danger">
                 {cutCount} link{cutCount > 1 ? "s" : ""} cut
               </span>
             )}
             <span
               role="status"
               aria-live="polite"
-              className={`rounded-full px-2.5 py-1 font-mono text-[10.5px] font-bold ${status.badgeCls}`}
+              className={`rounded-md border px-2.5 py-1 font-mono text-[11px] font-bold ${status.badgeCls}`}
               data-testid="path-status"
             >
               <span aria-hidden="true">{status.symbol} </span>
               {status.label}
             </span>
-            <button type="button" className="btn" onClick={() => setCut({})} disabled={cutCount === 0}>
+            <button type="button" className="btn !min-h-[34px] sm:!min-h-[30px]" onClick={() => setCut({})} disabled={cutCount === 0}>
               <RotateCcw size={12} /> Restore all
             </button>
           </div>
         </div>
 
-        <div className="border-b border-line/50 bg-surface/35 px-3 py-1.5 text-[10.5px] text-muted sm:hidden">
-          Swipe diagram sideways to inspect all 4 zones, or tap link buttons below to simulate failover.
+        <div className="border-b border-line bg-surface/40 px-3.5 py-2 text-xs text-muted sm:hidden">
+          Swipe diagram sideways to inspect all 4 zones, or tap link controls below to simulate failover.
         </div>
 
-        <div className="noc-grid relative overflow-x-auto p-2">
-          <svg viewBox={`0 0 865 ${H}`} className="w-full min-w-[540px]" role="img" aria-label={`Interactive 4-zone topology diagram. Status: ${status.label}`}>
-            {zoneBox(20, 60, 190, 340, "ZONE 1 · CORPORATE HQ", "#10b981")}
-            {zoneBox(250, 40, 330, 320, "ZONE 4 · ISP MESH CORE", "#a855f7")}
-            {zoneBox(615, 50, 230, 120, "ZONE 3 · SERVER DMZ", "#38bdf8")}
-            {zoneBox(615, 230, 230, H - 250, "ZONE 2 · BRANCHES (FLSM)", "#f59e0b")}
+        <div className="noc-grid relative overflow-x-auto p-3">
+          <svg
+            viewBox={`0 0 865 ${H}`}
+            className="w-full min-w-[560px]"
+            role="img"
+            aria-label={`Interactive 4-zone topology diagram. Status: ${status.label}`}
+          >
+            {zoneBox(20, 60, 190, 340, "ZONE 1 · CORPORATE HQ", "rgb(var(--accent-emerald))")}
+            {zoneBox(250, 40, 330, 320, "ZONE 4 · ISP MESH CORE", "rgb(var(--accent-wan))")}
+            {zoneBox(615, 50, 230, 120, "ZONE 3 · SERVER DMZ", "rgb(var(--accent-sky))")}
+            {zoneBox(615, 230, 230, H - 250, "ZONE 2 · BRANCHES (FLSM)", "rgb(var(--accent-amber))")}
 
-            <line x1={pos["HQ-Router"].x} y1={pos["HQ-Router"].y} x2={pos["HQ-Core-SW"].x} y2={pos["HQ-Core-SW"].y} stroke="#10b981" strokeWidth="2.5" />
-            <text x={pos["HQ-Router"].x + 8} y={(pos["HQ-Router"].y + pos["HQ-Core-SW"].y) / 2} fill="rgb(var(--accent-emerald))" style={{ fontSize: 8.5, fontWeight: 600, fontFamily: "JetBrains Mono, monospace" }}>
+            <line x1={pos["HQ-Router"].x} y1={pos["HQ-Router"].y} x2={pos["HQ-Core-SW"].x} y2={pos["HQ-Core-SW"].y} stroke="rgb(var(--accent-emerald))" strokeWidth="2.5" />
+            <text
+              x={pos["HQ-Router"].x + 10}
+              y={(pos["HQ-Router"].y + pos["HQ-Core-SW"].y) / 2}
+              fill="rgb(var(--accent-emerald))"
+              style={{ fontSize: 9.5, fontWeight: 600, fontFamily: "JetBrains Mono, monospace" }}
+            >
               802.1Q Trunk
             </text>
 
@@ -223,9 +236,9 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
               <text
                 key={v.vlan}
                 x={30 + (i % 2) * 92}
-                y={374 + Math.floor(i / 2) * 10 - (plan.hqVlans.length > 4 ? 8 : 0)}
+                y={374 + Math.floor(i / 2) * 11 - (plan.hqVlans.length > 4 ? 8 : 0)}
                 fill="rgb(var(--text-secondary))"
-                style={{ fontSize: 8.5, fontFamily: "JetBrains Mono, monospace" }}
+                style={{ fontSize: 9, fontFamily: "JetBrains Mono, monospace" }}
               >
                 VLAN {v.vlan}
               </text>
@@ -255,34 +268,34 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
                     }
                   }}
                 >
-                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth="20" />
+                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth="22" />
                   <line
                     x1={a.x}
                     y1={a.y}
                     x2={b.x}
                     y2={b.y}
-                    stroke={down ? "#ef4444" : active ? "#10b981" : "#a855f7"}
+                    stroke={down ? "rgb(var(--accent-danger))" : active ? "rgb(var(--accent-emerald))" : "rgb(var(--accent-wan))"}
                     strokeWidth={active ? 3 : 2}
-                    strokeDasharray={down ? "3 5" : undefined}
+                    strokeDasharray={down ? "4 5" : undefined}
                     className={active ? "flow-line" : ""}
                     opacity={down ? 0.9 : active ? 1 : 0.6}
                   />
                   <rect
-                    x={mx - 39}
-                    y={my - 8}
-                    width="78"
-                    height="16"
-                    rx="4"
+                    x={mx - 42}
+                    y={my - 9}
+                    width="84"
+                    height="18"
+                    rx="5"
                     fill="rgb(var(--bg-card))"
-                    stroke={down ? "#ef4444" : active ? "#10b981" : "rgb(var(--border-line))"}
-                    strokeWidth={active || down ? "1.3" : "1"}
+                    stroke={down ? "rgb(var(--accent-danger))" : active ? "rgb(var(--accent-emerald))" : "rgb(var(--border-line))"}
+                    strokeWidth={active || down ? "1.4" : "1"}
                   />
                   <text
                     x={mx}
-                    y={my + 3}
+                    y={my + 3.5}
                     textAnchor="middle"
-                    fill={down ? "#ef4444" : active ? "rgb(var(--accent-emerald))" : "rgb(var(--text-secondary))"}
-                    style={{ fontSize: 8.5, fontWeight: 600, fontFamily: "JetBrains Mono, monospace" }}
+                    fill={down ? "rgb(var(--accent-danger))" : active ? "rgb(var(--accent-emerald))" : "rgb(var(--text-secondary))"}
+                    style={{ fontSize: 9, fontWeight: 600, fontFamily: "JetBrains Mono, monospace" }}
                   >
                     {down ? "✕ CUT" : `${w.subnet.network}/30`}
                   </text>
@@ -298,12 +311,18 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
 
             {Object.entries(pos).map(([n, p]) => {
               const isSw = n.endsWith("SW");
-              const c = n.startsWith("ISP") ? "#a855f7" : n.startsWith("Branch") ? "#f59e0b" : n.startsWith("Server") ? "#38bdf8" : "#10b981";
+              const c = n.startsWith("ISP")
+                ? "rgb(var(--accent-wan))"
+                : n.startsWith("Branch")
+                  ? "rgb(var(--accent-amber))"
+                  : n.startsWith("Server")
+                    ? "rgb(var(--accent-sky))"
+                    : "rgb(var(--accent-emerald))";
               return (
                 <g key={n}>
                   {isSw ? (
                     <g>
-                      <rect x={p.x - 24} y={p.y - 13} width="48" height="26" rx="4" fill="rgb(var(--bg-card))" stroke={c} strokeWidth="2" />
+                      <rect x={p.x - 24} y={p.y - 13} width="48" height="26" rx="5" fill="rgb(var(--bg-card))" stroke={c} strokeWidth="2" />
                       <path
                         d={`M${p.x - 14} ${p.y - 4} h28 M${p.x - 14} ${p.y + 4} h28 M${p.x + 10} ${p.y - 7} l4 3 -4 3 M${p.x - 10} ${p.y + 1} l-4 3 4 3`}
                         stroke={c}
@@ -328,26 +347,26 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
                   )}
                   <text
                     x={p.x}
-                    y={p.y + 32}
+                    y={p.y + 33}
                     textAnchor="middle"
                     fill="rgb(var(--text-primary))"
-                    style={{ fontSize: 9, fontWeight: 600, fontFamily: "JetBrains Mono, monospace" }}
+                    style={{ fontSize: 9.5, fontWeight: 600, fontFamily: "JetBrains Mono, monospace" }}
                   >
                     {n}
                   </text>
                 </g>
               );
             })}
-            <text x={730} y={154} textAnchor="middle" fill="rgb(var(--text-secondary))" style={{ fontSize: 8.5, fontFamily: "JetBrains Mono, monospace" }}>
+            <text x={730} y={155} textAnchor="middle" fill="rgb(var(--text-secondary))" style={{ fontSize: 9, fontFamily: "JetBrains Mono, monospace" }}>
               {`DHCP .${plan.intent.server_zone.dhcp_offset} · DNS .${plan.intent.server_zone.dns_offset} · HTTPS .${plan.intent.server_zone.https_offset}`}
             </text>
           </svg>
         </div>
 
         {/* Accessible Link Toggle Controls */}
-        <div className="border-t border-line/70 bg-surface/35 px-3 py-2">
-          <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">WAN Link Controls (Keyboard &amp; Touch Accessible)</div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Toggle WAN links">
+        <div className="border-t border-line bg-surface/40 px-4 py-3">
+          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">WAN Link Controls (Keyboard &amp; Touch Accessible)</div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Toggle WAN links">
             {plan.wan.map((w) => {
               const down = Boolean(cut[w.id]);
               const active = onPath.has(w.id);
@@ -357,16 +376,20 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
                   type="button"
                   aria-pressed={down}
                   onClick={() => toggleLink(w.id)}
-                  className={`focus-ring inline-flex min-h-[38px] cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors duration-150 sm:min-h-[30px] ${
+                  className={`focus-ring inline-flex min-h-[40px] cursor-pointer touch-manipulation items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-[11px] font-semibold transition-colors duration-150 sm:min-h-[32px] ${
                     down
-                      ? "border-red-500/50 bg-red-500/15 text-red-600 dark:text-red-300"
+                      ? "border-danger/50 bg-danger/10 text-danger"
                       : active
                         ? "border-emerald/50 bg-emerald/15 text-emerald"
-                        : "border-line bg-card/80 text-muted hover:border-sky/60 hover:text-ink"
+                        : "border-line bg-card text-muted hover:border-cobalt/60 hover:text-ink"
                   }`}
                 >
+                  <span
+                    className={`h-2 w-2 rounded-full ${down ? "bg-danger" : active ? "bg-emerald" : "bg-muted/60"}`}
+                    aria-hidden="true"
+                  />
                   <span>{w.id}</span>
-                  <span>{down ? "CUT" : active ? "ACTIVE" : "UP"}</span>
+                  <span className="opacity-80">{down ? "CUT" : active ? "ACTIVE" : "UP"}</span>
                 </button>
               );
             })}
@@ -374,12 +397,12 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
         </div>
 
         {/* Active Path Breadcrumb */}
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-line bg-surface/60 px-3 py-2 font-mono text-[10.5px]">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">Active Path:</span>
+        <div className="flex flex-wrap items-center gap-2 border-t border-line bg-surface/65 px-4 py-2.5 font-mono text-xs">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Active Path:</span>
           {path.reachable ? (
             path.nodes.map((n, i) => (
               <span key={n} className="inline-flex items-center gap-1.5">
-                <span className="rounded border border-line bg-card px-2 py-0.5 text-ink">{n}</span>
+                <span className="rounded-md border border-line bg-card px-2 py-0.5 text-[11px] font-medium text-ink">{n}</span>
                 {i < path.nodes.length - 1 && (
                   <span className="text-emerald" aria-hidden="true">
                     →
@@ -388,21 +411,21 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
               </span>
             ))
           ) : (
-            <span className="font-semibold text-red-600 dark:text-red-400">No valid route from HQ-Router to Server-Router</span>
+            <span className="font-semibold text-danger">No valid route from HQ-Router to Server-Router</span>
           )}
         </div>
       </section>
 
-      <section aria-label="Simulated diagnostics terminal" className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-[#070b14] shadow-lg">
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-[#0d1424] px-3 py-2 text-xs text-slate-200">
-          <Terminal size={14} className="text-[#34d399]" />
-          <div className="flex rounded-lg border border-slate-800 bg-[#070b14] p-0.5" role="tablist" aria-label="Terminal view">
+      <section aria-label="Simulated diagnostics terminal" className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-terminal shadow-sm">
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-800 bg-slate-900/90 px-3.5 py-2.5 text-xs text-slate-200">
+          <Terminal size={15} className="shrink-0 text-[#34d399]" />
+          <div className="flex rounded-lg border border-slate-700/80 bg-terminal p-0.5" role="tablist" aria-label="Terminal view">
             <button
               type="button"
               role="tab"
               aria-selected={termTab === "pc"}
               onClick={() => setTermTab("pc")}
-              className={`focus-ring min-h-[28px] cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors duration-150 ${
+              className={`focus-ring min-h-[34px] cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 sm:min-h-[28px] ${
                 termTab === "pc" ? "bg-slate-800 text-[#34d399]" : "text-slate-400 hover:text-slate-200"
               }`}
             >
@@ -413,19 +436,19 @@ export default function TopologySim({ plan }: { plan: CompiledPlan }) {
               role="tab"
               aria-selected={termTab === "ios"}
               onClick={() => setTermTab("ios")}
-              className={`focus-ring min-h-[28px] cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors duration-150 ${
+              className={`focus-ring min-h-[34px] cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 sm:min-h-[28px] ${
                 termTab === "ios" ? "bg-slate-800 text-[#38bdf8]" : "text-slate-400 hover:text-slate-200"
               }`}
             >
               IOS Show Output
             </button>
           </div>
-          <span className="ml-auto font-mono text-[10.5px]" style={{ color: status.termColor }}>
+          <span className="ml-auto font-mono text-[11px] font-semibold" style={{ color: status.termColor }}>
             <span aria-hidden="true">{status.symbol} </span>
             {status.label}
           </span>
         </div>
-        <pre className="h-[340px] flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[11px] leading-relaxed text-slate-200 sm:h-auto sm:min-h-[380px]" data-testid="terminal">
+        <pre className="h-[360px] flex-1 overflow-auto whitespace-pre-wrap break-words p-3.5 font-mono text-xs leading-relaxed text-slate-200 sm:h-auto sm:min-h-[400px]" data-testid="terminal">
           {(termTab === "pc" ? term : iosTerm).join("\n")}
         </pre>
       </section>
